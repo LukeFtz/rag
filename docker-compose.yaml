@@ -1,0 +1,18 @@
+services:
+  neo4j:
+    image: neo4j:latest
+    volumes:
+      - neo4j-logs:/logs
+      - neo4j-conf:/conf
+      - neo4j-data:/data
+      - neo4j-plugins:/plugins
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    restart: always
+
+volumes:
+  neo4j-logs:
+  neo4j-conf:
+  neo4j-data:
+  neo4j-plugins:
