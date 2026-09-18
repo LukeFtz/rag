@@ -1,0 +1,60 @@
+import os
+import requests
+from flask import Blueprint, render_template, request, session
+from dotenv import load_dotenv
+
+load_dotenv()
+
+blueprints = Blueprint("main", __name__)
+
+API_URL = os.getenv("OPENROUTER_API")
+API_KEY = os.getenv("OPENROUTER_KEY")
+NLP_MODEL = os.getenv("NLP_MODEL")
+
+
+def ask(query: str) -> str:
+    res = requests.post(
+        API_URL,
+        headers={"Authorization": f"Bearer {API_KEY}"},
+        json={"model": NLP_MODEL, "messages": [{"role": "user", "content": query}]},
+        timeout=30,
+    )
+    res.raise_for_status()
+    data = res.json()
+    return data["choices"][0]["message"]["content"]
+
+
+def handlePost():
+    query = request.form.get("query", "").strip()
+    messages = session.get("messages", [])
+    try:
+        if query.startswith('resources:'):
+            resources = query.replace('resources:','').split(';')
+            resp=""
+            for _resources in resources:
+                resp+="\n * "+ _resources 
+            response = f"resources: " + resp
+        # response = ask(query)
+
+        messages.append({"role": "user", "content": query})
+        messages.append({"role": "assistant", "content": response})
+        session["messages"] = messages
+        return render_template("index.html", messages=messages)
+    except Exception as e:
+        messages.append({"role": "user", "content": query})
+        messages.append({"role": "assistant", "content": f"Error: {str(e)}", "error": True})
+        session["messages"] = messages
+        return render_template("index.html", messages=messages)
+
+
+@blueprints.route("/clear", methods=["POST"])
+def clear():
+    session.pop("messages", None)
+    return render_template("index.html", messages=[])
+
+
+@blueprints.route("/", methods=["GET", "POST"])
+def index():
+    if request.method == "POST":
+        return handlePost()
+    return render_template("index.html", messages=session.get("messages", []))
