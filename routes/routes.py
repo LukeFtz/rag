@@ -2,6 +2,7 @@ import os
 import requests
 from flask import Blueprint, render_template, request, session
 from dotenv import load_dotenv
+from services.search import SearchProcessor
 
 load_dotenv()
 
@@ -31,10 +32,15 @@ def handlePost():
         if query.startswith('resources:'):
             resources = query.replace('resources:','').split(';')
             resp=""
+            _search = SearchProcessor()
             for _resources in resources:
+                _search.set_url(_resources.strip())
+                slipted_text = _search.load_and_split()
+                print(slipted_text)
                 resp+="\n * "+ _resources 
             response = f"resources: " + resp
-        # response = ask(query)
+        else:
+            response = 'Options are "resources:" or "question:"'
 
         messages.append({"role": "user", "content": query})
         messages.append({"role": "assistant", "content": response})
