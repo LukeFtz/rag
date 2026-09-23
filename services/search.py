@@ -5,7 +5,10 @@ import subprocess
 import requests
 from bs4 import BeautifulSoup
 from conf.config import CONFIG
+from conf.database import VectorStore
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_huggingface import HuggingFaceEmbeddings
+
 
 PLAYWRIGHT_SCRIPT = os.path.join(os.path.dirname(__file__), "playwright_fetch.py")
 
@@ -24,6 +27,9 @@ class SearchProcessor:
     def __init__(self, site_url:str=""):
         self._site_url=site_url
         self._text_splitter_config = CONFIG['text_splitter']
+        self.embeddings = HuggingFaceEmbeddings(**CONFIG['embedding'])
+        self.vector_store= VectorStore(self.embeddings)
+        self.document_list=[]
 
     def load_and_split(self):
         """Fetch the document from a URL."""
@@ -48,7 +54,7 @@ class SearchProcessor:
                 is_spa = len(body_text) < 200 or soup.find(id="root") or soup.find(id="app")
 
                 if is_spa:
-                    print("Is React SPA, using playwright")
+                    print("Is SPA, using playwright")
                     html = _playwright_fetch(self._site_url)
                     soup = BeautifulSoup(html, "html.parser")
                 else:
@@ -63,11 +69,31 @@ class SearchProcessor:
         text_splitter = RecursiveCharacterTextSplitter(**self._text_splitter_config)
         text_list = text_splitter.split_text(document)
 
-        print(f'Slip into {len(text_list)} chunks of text from {self._site_url}')
-        # return text_list
-        return list(map(lambda x: {"page_content":x, 'metadata': 
+        self.document_list=list(map(lambda x: {"page_content":x, 'metadata': 
                                    {'source': self._site_url}
-                                   }, text_list))
+                                   }, text_list)
+                                )
+
+        # Return just for print
+        return self.document_list
+
+    def create_and_store_embeddings(self):
+        for _document in self.document_list:
+            self.vector_store.add_document(_document)
+
+        print("✔ Data Loaded to database")
+
+    def get_answers(self, question):
+        """Get answers from the database."""
+
+        results = self.vector_store.vector_store.similarity_search(
+            question, k=CONFIG['similarity']['topK']
+        )
+        print(f"✔ Found {len(results)} results for question: '{question}'")
+        print(f"🏴 Results: {results}")
+
+        print("✔ Answer retrived")
+
 
     def set_url(self, site_url:str):
         self._site_url=site_url

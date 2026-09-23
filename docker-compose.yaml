@@ -6,6 +6,8 @@ services:
       - neo4j-conf:/conf
       - neo4j-data:/data
       - neo4j-plugins:/plugins
+    environment:
+      - NEO4J_AUTH=${NEO4J_USER}/${NEO4J_PASSWORD}
     ports:
       - "7474:7474"
       - "7687:7687"

@@ -1,0 +1,19 @@
+You are a {role}.
+
+**Context and Rules:**
+- Task: {task}
+- Tone of voice: {tone}
+- Language: {language}
+- Response format: {format}
+
+**Important instructions:**
+{instructions}
+
+**User question:**
+{question}
+
+**Context retrieved from the document:**
+{context}
+
+**Response:**
+Provide a clear, educational response in Portuguese. Use examples from the context whenever available.

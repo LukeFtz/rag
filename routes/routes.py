@@ -28,17 +28,22 @@ def ask(query: str) -> str:
 def handlePost():
     query = request.form.get("query", "").strip()
     messages = session.get("messages", [])
+    _search = SearchProcessor()
     try:
         if query.startswith('resources:'):
             resources = query.replace('resources:','').split(';')
             resp=""
-            _search = SearchProcessor()
             for _resources in resources:
                 _search.set_url(_resources.strip())
                 slipted_text = _search.load_and_split()
+                _search.create_and_store_embeddings()
                 print(slipted_text)
                 resp+="\n * "+ _resources 
             response = f"resources: " + resp
+        elif query.startswith('question:'):
+            query = query.replace('question:', '')
+            _search.get_answers(query.strip())
+            # response = ask(query)
         else:
             response = 'Options are "resources:" or "question:"'
 
