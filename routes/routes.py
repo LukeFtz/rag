@@ -1,5 +1,6 @@
 import os
 import requests
+from markdown_it import MarkdownIt
 from flask import Blueprint, render_template, request, session
 from dotenv import load_dotenv
 from services.search import SearchProcessor
@@ -34,16 +35,17 @@ def handlePost():
             resources = query.replace('resources:','').split(';')
             resp=""
             for _resources in resources:
+                print(f'┤ resources: {_resources}')
                 _search.set_url(_resources.strip())
                 slipted_text = _search.load_and_split()
                 _search.create_and_store_embeddings()
-                print(slipted_text)
+                print(f'text saved size: {len(slipted_text)}')
                 resp+="\n * "+ _resources 
             response = f"resources: " + resp
         elif query.startswith('question:'):
             query = query.replace('question:', '')
-            _search.get_answers(query.strip())
-            # response = ask(query)
+            _answer=_search.get_answers(query.strip())
+            response = MarkdownIt().render(ask(_answer))
         else:
             response = 'Options are "resources:" or "question:"'
 

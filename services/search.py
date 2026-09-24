@@ -6,6 +6,7 @@ import requests
 from bs4 import BeautifulSoup
 from conf.config import CONFIG
 from conf.database import VectorStore
+from services.answer import AIAnswer
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_huggingface import HuggingFaceEmbeddings
 
@@ -29,6 +30,7 @@ class SearchProcessor:
         self._text_splitter_config = CONFIG['text_splitter']
         self.embeddings = HuggingFaceEmbeddings(**CONFIG['embedding'])
         self.vector_store= VectorStore(self.embeddings)
+        self.ai_chat = AIAnswer(self.vector_store)
         self.document_list=[]
 
     def load_and_split(self):
@@ -84,15 +86,9 @@ class SearchProcessor:
         print("✔ Data Loaded to database")
 
     def get_answers(self, question):
-        """Get answers from the database."""
-
-        results = self.vector_store.vector_store.similarity_search(
-            question, k=CONFIG['similarity']['topK']
-        )
-        print(f"✔ Found {len(results)} results for question: '{question}'")
-        print(f"🏴 Results: {results}")
-
-        print("✔ Answer retrived")
+        """Get answers from the database with AI."""
+        answer = self.ai_chat.answer_question(question)
+        return answer
 
 
     def set_url(self, site_url:str):

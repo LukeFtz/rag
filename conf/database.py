@@ -1,4 +1,3 @@
-from dotenv import load_dotenv
 from langchain_neo4j import Neo4jVector
 from conf.config import CONFIG
 from langchain_core.documents import Document
