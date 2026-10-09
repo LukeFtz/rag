@@ -4,6 +4,7 @@ from markdown_it import MarkdownIt
 from flask import Blueprint, render_template, request, session
 from dotenv import load_dotenv
 from services.search import SearchProcessor
+import uuid
 
 load_dotenv()
 
@@ -29,6 +30,9 @@ def ask(query: str) -> str:
 def handlePost():
     query = request.form.get("query", "").strip()
     messages = session.get("messages", [])
+    if "thread" not in session:
+        session["thread"] = str(uuid.uuid4())
+    thread_id = session["thread"]
     _search = SearchProcessor()
     try:
         if query.startswith('resources:'):
@@ -44,7 +48,7 @@ def handlePost():
             response = f"resources: " + resp
         elif query.startswith('question:'):
             query = query.replace('question:', '')
-            _answer=_search.get_answers(query.strip())
+            _answer=_search.get_answers(question=query.strip(),thread=thread_id)
             response = MarkdownIt().render(ask(_answer))
         else:
             response = 'Options are "resources:" or "question:"'

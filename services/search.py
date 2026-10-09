@@ -5,11 +5,9 @@ import subprocess
 import requests
 from bs4 import BeautifulSoup
 from conf.config import CONFIG
-from conf.database import VectorStore
 from services.answer import AIAnswer
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_huggingface import HuggingFaceEmbeddings
-
+from services.deeps import VectorStoreDB
 
 PLAYWRIGHT_SCRIPT = os.path.join(os.path.dirname(__file__), "playwright_fetch.py")
 
@@ -28,9 +26,8 @@ class SearchProcessor:
     def __init__(self, site_url:str=""):
         self._site_url=site_url
         self._text_splitter_config = CONFIG['text_splitter']
-        self.embeddings = HuggingFaceEmbeddings(**CONFIG['embedding'])
-        self.vector_store= VectorStore(self.embeddings)
-        self.ai_chat = AIAnswer(self.vector_store)
+        self.vector_store= VectorStoreDB()
+        self.ai_chat = AIAnswer()
         self.document_list=[]
 
     def load_and_split(self):
@@ -85,9 +82,9 @@ class SearchProcessor:
 
         print("✔ Data Loaded to database")
 
-    def get_answers(self, question):
+    def get_answers(self, question:str, thread:str):
         """Get answers from the database with AI."""
-        answer = self.ai_chat.answer_question(question)
+        answer = self.ai_chat.answer_question(question,thread)
         return answer
 
 
