@@ -1,7 +1,8 @@
 {
   "dependencies": ["."],
   "graphs": {
-    "agent": "./services/graph.py:graph"
+    "agent": "./services/graph.py:graph",
+    "ingestion": "./services/graph.py:ingestion"
   },
   "env": ".env"
 }

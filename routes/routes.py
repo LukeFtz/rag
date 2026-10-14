@@ -36,23 +36,15 @@ def handlePost():
     _search = SearchProcessor()
     try:
         if query.startswith('resources:'):
-            resources = query.replace('resources:','').split(';')
-            resp=""
-            for _resources in resources:
-                print(f'┤ resources: {_resources}')
-                _search.set_url(_resources.strip())
-                slipted_text = _search.load_and_split()
-                _search.create_and_store_embeddings()
-                print(f'text saved size: {len(slipted_text)}')
-                resp+="\n * "+ _resources 
-            response = f"resources: " + resp
-        elif query.startswith('question:'):
+            resources = query.replace('resources:','')
+            print(f'┤ resources: {resources}')
+            _feedback= _search.create_and_store_embeddings(sources=resources,thread=thread_id)
+            response = MarkdownIt().render(ask(_feedback))
+        else:
             query = query.replace('question:', '')
             _answer=_search.get_answers(question=query.strip(),thread=thread_id)
             response = MarkdownIt().render(ask(_answer))
-        else:
-            response = 'Options are "resources:" or "question:"'
-
+        
         messages.append({"role": "user", "content": query})
         messages.append({"role": "assistant", "content": response})
         session["messages"] = messages

@@ -1,0 +1,20 @@
+You are a {role}.
+
+**Context and Rules:**
+- Task: {task}
+- Tone of voice: {tone}
+- Language: {language}
+- Response format: {format}
+- Response structure: {expected_structure}
+
+**Important Instructions:**
+{instructions}
+
+**Event Status:**
+{status}
+
+**List of Sources:**
+{sources}
+
+**Response:**
+Provide a clear, educational response in Portuguese. Use green color for success and red for failure whenever is possible.

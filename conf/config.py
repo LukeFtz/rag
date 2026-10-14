@@ -8,6 +8,8 @@ load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent
 _ANSWER_PATH=BASE_DIR/'answer.json'
 _TEMPLATE_PATH=BASE_DIR/'template.txt'
+_CONTENT_SAVED_PATH=BASE_DIR/'content_saved.json'
+_TEMPLATE_CONTENT_SAVED_PATH=BASE_DIR/'template_content_saved.txt'
 
 CONFIG = {
     "neo4j":{
@@ -45,5 +47,7 @@ CONFIG = {
         "topK": 10
     },
     "propmt_config":json.loads(open(_ANSWER_PATH,encoding='utf-8').read()),
-    "template_config":open(_TEMPLATE_PATH,encoding='utf-8').read()
+    "template_config":open(_TEMPLATE_PATH,encoding='utf-8').read(),
+    "propmt_content_saved_config":json.loads(open(_CONTENT_SAVED_PATH,encoding='utf-8').read()),
+    "template_content_saved_config":open(_TEMPLATE_CONTENT_SAVED_PATH,encoding='utf-8').read()
 }
