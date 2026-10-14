@@ -27,7 +27,14 @@ def build_ingestion_graph(checkpointer=None):
 
     ingestion.add_edge(START, "get_sources")
     ingestion.add_edge("get_sources", "load_and_split")
-    ingestion.add_edge("load_and_split", "create_and_store_embeddings")
+    ingestion.add_conditional_edges(
+            "load_and_split", 
+            lambda state: "success" if len(state.get("document_list",[])) > 0 else "failed",
+            {
+                "success": "create_and_store_embeddings",
+                "failed": "failed_nlp_message"
+            }
+    )
     ingestion.add_conditional_edges(
         "create_and_store_embeddings",
         lambda state: "success" if len(state.get("added_list",[])) > 0 else "failed",

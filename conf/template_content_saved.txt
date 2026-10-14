@@ -17,4 +17,4 @@ You are a {role}.
 {sources}
 
 **Response:**
-Provide a clear, educational response in Portuguese. Use green color for success and red for failure whenever is possible.
+Provide a clear, educational response in Portuguese.

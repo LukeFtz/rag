@@ -3,6 +3,10 @@ import re
 import sys
 import asyncio
 import aiohttp
+import logging
+import traceback
+from urllib.parse import urlparse
+
 from langchain_huggingface import HuggingFaceEmbeddings
 from conf.database import VectorStore
 from conf.config import CONFIG
@@ -11,6 +15,10 @@ from langchain_core.messages import SystemMessage
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langsmith.wrappers import wrap_openai
 from openai import OpenAI
+
+# module logger
+logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.INFO)
 
 import operator
 from typing import Annotated
@@ -22,8 +30,7 @@ class State(MessagesState):
 
 class StatePopulate(MessagesState):
     sources: list[SystemMessage]
-    # document_list: list[SystemMessage]
-    document_list: Annotated[list, operator.add]
+    document_list: list
     error_list: list[SystemMessage]
     added_list: list[SystemMessage]
 
@@ -142,14 +149,24 @@ async def load_and_split(state: StatePopulate):
 
     async with aiohttp.ClientSession(headers={"User-Agent": "Mozilla/5.0"}) as session:
         for page in pages_list:
+            # basic URL validation
+            parsed = urlparse(page if isinstance(page, str) else "")
+            if not parsed.scheme or parsed.scheme not in ("http", "https"):
+                msg = f"Invalid URL or missing scheme: {page}"
+                logger.error(msg)
+                error_list.append(page)
+                continue
+
             try:
                 async with session.get(page, timeout=aiohttp.ClientTimeout(total=120)) as resp:
                     if resp.status >= 400:
+                        err_info = {"url": page, "status": resp.status, "reason": getattr(resp, 'reason', None)}
+                        logger.error("HTTP error fetching %s: %s", page, err_info)
                         error_list.append(page)
                         continue
                     content = await resp.read()
             except Exception as e:
-                print(f'Error: {e}')
+                logger.exception("Exception fetching %s: %s", page, e)
                 error_list.append(page)
                 continue
 
@@ -163,7 +180,8 @@ async def load_and_split(state: StatePopulate):
                     html = await _playwright_fetch(page)
                     soup = BeautifulSoup(html, "html.parser")
                 except Exception as e:
-                    print(f'Error: {e}')
+                    tb = traceback.format_exc()
+                    logger.exception("Playwright fetch failed for %s: %s", page, e)
                     error_list.append(page)
                     continue
             else:
@@ -177,7 +195,8 @@ async def load_and_split(state: StatePopulate):
                 text_splitter = RecursiveCharacterTextSplitter(**CONFIG['text_splitter'])
                 text_list = text_splitter.split_text(document)
             except Exception as e:
-                print(f'Error: {e}')
+                tb = traceback.format_exc()
+                logger.exception("Text splitting failed for %s: %s", page, e)
                 error_list.append(page)
                 continue
 
@@ -192,11 +211,15 @@ async def load_and_split(state: StatePopulate):
     elif len(document_list) > 0:
         return {"document_list": [{"role": "system", "content": document_list}]}
 
-    return {"error_list": [SystemMessage(content=error_list)]}
+    return {
+        "document_list": [],
+        "error_list": [SystemMessage(content=error_list)]
+    }
     
 
 def create_and_store_embeddings(state: StatePopulate):
     document_list = state["document_list"][-1]["content"]
+    print(f'★---⁑⁑ Error List: {state.get("error_list")}')
 
     error_list=[]
     added_list=[]
@@ -204,7 +227,8 @@ def create_and_store_embeddings(state: StatePopulate):
     _vector_storage = VectorStoreDB()
     for _document in document_list:
         try:
-            _vector_storage.add_document(_document)
+            for _doc in _document:
+                _vector_storage.add_document(_doc)
             added_list.append(_document[0]['metadata']['source'])
         except Exception as e:
             print(f'Error: {e}')
@@ -213,16 +237,20 @@ def create_and_store_embeddings(state: StatePopulate):
 
     if len(added_list)>0: print("✔ Data Loaded to database")
 
+    print(f'★ Added List: {added_list}')
+    print(f'⁑⁑ Error List: {error_list}')
+
     if len(error_list)>0 and len(added_list)>0:
         return {
             "added_list": [SystemMessage(content=added_list)],
             "error_list": [SystemMessage(content=error_list)]
         }
-    elif len(added_list)>0:
+    if len(added_list)>0:
         return {
             "added_list": [SystemMessage(content=added_list)]
         }
-    elif len(added_list)>0:
+    
+    if len(error_list)>0:
         return {
             "error_list": [SystemMessage(content=error_list)]
         }
@@ -231,6 +259,7 @@ def create_and_store_embeddings(state: StatePopulate):
 
 def success_nlp_message(state: StatePopulate):
     added_list = state["added_list"][-1].content
+    print(f'★⁑⁑ Error List: {state.get("error_list")}')
 
     prompt_config=CONFIG["propmt_content_saved_config"]
     template_text=CONFIG["template_content_saved_config"]
@@ -266,10 +295,12 @@ def success_nlp_message(state: StatePopulate):
 
 
 def failed_nlp_message(state: StatePopulate):
-    error_list = (state.get("error_list") or [SystemMessage(content=[])])[-1].content
+    error_list = state["error_list"][-1].content
 
     prompt_config=CONFIG["propmt_content_saved_config"]
     template_text=CONFIG["template_content_saved_config"]
+
+    print(f'⁑⁑⁑⁑ Error List: {error_list}')
 
     nlp_model=wrap_openai(OpenAI(
         api_key=CONFIG['openrouter']['api_key'],
@@ -299,4 +330,3 @@ def failed_nlp_message(state: StatePopulate):
     except Exception as e:
         print(e)
         return {"messages": [{"role": "assistant", "content": f"Sorry, I wasn't able to create a response, but theses sources faild: {error_list}"}]}
-
