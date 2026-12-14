@@ -28,6 +28,13 @@ from bs4 import BeautifulSoup
 class State(MessagesState):
     top_results: str
 
+
+def add_or_reset(current: list, update: list | None) -> list:
+    if update is None:
+        return []
+    return (current or []) + update
+
+
 class StatePopulate(MessagesState):
     sources: list[SystemMessage]
     document_list: list
@@ -175,7 +182,7 @@ async def load_and_split(state: StatePopulate):
             is_spa = len(body_text) < 200 or soup.find(id="root") or soup.find(id="app")
 
             if is_spa:
-                print("Is SPA, using playwright")
+                logger.warning("Is SPA, using playwright")
                 try:
                     html = await _playwright_fetch(page)
                     soup = BeautifulSoup(html, "html.parser")
@@ -219,7 +226,7 @@ async def load_and_split(state: StatePopulate):
 
 def create_and_store_embeddings(state: StatePopulate):
     document_list = state["document_list"][-1]["content"]
-    print(f'★---⁑⁑ Error List: {state.get("error_list")}')
+    logger.warning(f'★---⁑⁑ Error List: {state.get("error_list")}')
 
     error_list=[]
     added_list=[]
@@ -231,14 +238,14 @@ def create_and_store_embeddings(state: StatePopulate):
                 _vector_storage.add_document(_doc)
             added_list.append(_document[0]['metadata']['source'])
         except Exception as e:
-            print(f'Error: {e}')
+            logger.error(f'Error: {e}')
             error_list.append(_document[0]['metadata']['source'])
             continue
 
     if len(added_list)>0: print("✔ Data Loaded to database")
 
-    print(f'★ Added List: {added_list}')
-    print(f'⁑⁑ Error List: {error_list}')
+    logger.warning(f'★ Added List: {added_list}')
+    logger.warning(f'⁑⁑ Error List: {error_list}')
 
     if len(error_list)>0 and len(added_list)>0:
         return {
@@ -259,7 +266,7 @@ def create_and_store_embeddings(state: StatePopulate):
 
 def success_nlp_message(state: StatePopulate):
     added_list = state["added_list"][-1].content
-    print(f'★⁑⁑ Error List: {state.get("error_list")}')
+    logger.warning(f'★⁑⁑ Error List: {state.get("error_list")}')
 
     prompt_config=CONFIG["propmt_content_saved_config"]
     template_text=CONFIG["template_content_saved_config"]
@@ -287,10 +294,10 @@ def success_nlp_message(state: StatePopulate):
             messages=[{"role": "user", "content": prompt}]
         )
         raw_response = response.choices[0].message.content
-        print(f'★ Raw response:  {raw_response}')
+        logger.warning(f'★ Raw response:  {raw_response}')
         return {"messages": [{"role": "assistant", "content": raw_response}]}
     except Exception as e:
-        print(e)
+        logger.error(e)
         return {"messages": [{"role": "assistant", "content": "Sorry, I wasn't able to create a response, but no problem the data was already saved"}]}
 
 
@@ -300,7 +307,7 @@ def failed_nlp_message(state: StatePopulate):
     prompt_config=CONFIG["propmt_content_saved_config"]
     template_text=CONFIG["template_content_saved_config"]
 
-    print(f'⁑⁑⁑⁑ Error List: {error_list}')
+    logger.warning(f'⁑⁑⁑⁑ Error List: {error_list}')
 
     nlp_model=wrap_openai(OpenAI(
         api_key=CONFIG['openrouter']['api_key'],
@@ -325,8 +332,8 @@ def failed_nlp_message(state: StatePopulate):
             messages=[{"role": "user", "content": prompt}]
         )
         raw_response = response.choices[0].message.content
-        print(f'★ Raw response:  {raw_response}')
+        logger.warning(f'★ Raw response:  {raw_response}')
         return {"messages": [{"role": "assistant", "content": raw_response}]}
     except Exception as e:
-        print(e)
+        logger.error(e)
         return {"messages": [{"role": "assistant", "content": f"Sorry, I wasn't able to create a response, but theses sources faild: {error_list}"}]}
